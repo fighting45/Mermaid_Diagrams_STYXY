@@ -1,0 +1,127 @@
+graph TB
+    subgraph Client["Client Layer"]
+        WEB[Web Application]
+    end
+
+    subgraph API["API Gateway - Express Server :3000"]
+        ROUTES[Routes Layer]
+    end
+
+    subgraph Routes["Route Handlers"]
+        PR["/profiles"]
+        WR["/wallet"]
+        SR["/swap"]
+        STR["/staking"]
+        GR["/governance"]
+        VR["/vesting"]
+    end
+
+    subgraph Controllers["Controller Layer"]
+        PC[Profile Controller]
+        WC[Wallet Controller]
+        SC[Swap Controller]
+        STC[Staking Controller]
+        GC[Governance Controller]
+        VC[Vesting Controller]
+    end
+
+    subgraph Services["Service Layer"]
+        WS[Wallet Services]
+        JS[Jupiter Swap Service]
+    end
+
+    subgraph Auth["Authentication"]
+        JWT[JWT Middleware]
+        TOKEN[Token Generator]
+    end
+
+    subgraph Storage["Data Storage"]
+        MONGO[(MongoDB Atlas)]
+        VAULT[Docker Vault<br/>Encrypted Keys]
+    end
+
+    subgraph Blockchain["Blockchain Integration"]
+        SOL[Solana Network<br/>Jupiter DEX]
+        EVM[EVM Networks<br/>Smart Contracts]
+    end
+
+    subgraph SmartContracts["Smart Contracts"]
+        STAKE[Staking Contract]
+        GOV[Governance Contract]
+        VEST[Vesting Contract]
+        TKN[Token Contract]
+    end
+
+    subgraph Utils["Utility Layer"]
+        CRYPTO[Encryption Utils]
+        CONTRACTS[Contract Utils]
+        SANITIZE[Type Sanitize Utils]
+        VAULTUTIL[Vault Utils]
+    end
+
+    WEB --> API
+    API --> ROUTES
+    
+    ROUTES --> PR
+    ROUTES --> WR
+    ROUTES --> SR
+    ROUTES --> STR
+    ROUTES --> GR
+    ROUTES --> VR
+
+    PR --> PC
+    WR --> WC
+    SR --> SC
+    STR --> STC
+    GR --> GC
+    VR --> VC
+
+    PC --> JWT
+    WC --> JWT
+    SC --> JWT
+
+    PC --> TOKEN
+    WC --> WS
+    SC --> JS
+
+    STC --> CONTRACTS
+    GC --> CONTRACTS
+    VC --> CONTRACTS
+
+    WS --> CRYPTO
+    WS --> VAULTUTIL
+    WC --> VAULTUTIL
+
+    STC --> SANITIZE
+    GC --> SANITIZE
+    VC --> SANITIZE
+
+    PC --> MONGO
+    WC --> MONGO
+    SC --> MONGO
+
+    WS --> VAULT
+    VAULTUTIL --> VAULT
+
+    SC --> SOL
+    JS --> SOL
+
+    STC --> EVM
+    GC --> EVM
+    VC --> EVM
+
+    EVM --> STAKE
+    EVM --> GOV
+    EVM --> VEST
+    EVM --> TKN
+
+    style Client fill:#e1f5ff
+    style API fill:#fff3e0
+    style Routes fill:#f3e5f5
+    style Controllers fill:#e8f5e9
+    style Services fill:#fce4ec
+    style Auth fill:#fff9c4
+    style Storage fill:#ffebee
+    style Blockchain fill:#e0f2f1
+    style SmartContracts fill:#f1f8e9
+    style Utils fill:#fbe9e7

@@ -1,0 +1,79 @@
+graph TB
+    subgraph External["External Services"]
+        CLIENT[Client Applications<br/>Web & Mobile]
+        MONGO_CLOUD[(MongoDB Atlas<br/>Cloud Database)]
+        SOLANA[Solana Blockchain<br/>Mainnet/Devnet]
+        EVM_NET[EVM Networks<br/>Ethereum/Polygon/BSC]
+        JUPITER[Jupiter Aggregator<br/>Solana DEX]
+    end
+
+    subgraph Server["Express Server - Port 3000"]
+        APP[app.js<br/>Express Application]
+        ROUTES[Route Handlers]
+        MIDDLEWARE[Middleware Layer]
+        CONTROLLERS[Business Logic Controllers]
+        SERVICES[Service Layer]
+        UTILS[Utility Functions]
+    end
+
+    subgraph Docker["Docker Environment"]
+        VAULT[HashiCorp Vault<br/>Encrypted Key Storage]
+        VAULT_API[Vault API]
+    end
+
+    subgraph ENV["Environment Variables"]
+        ENV1[DB_URI<br/>MongoDB Connection]
+        ENV2[ENCRYPTION_KEY<br/>AES Encryption Seed]
+        ENV3[ACCESS_TOKEN_SECRET<br/>JWT Secret]
+        ENV4[RPC_URL<br/>EVM RPC Endpoint]
+    end
+
+    subgraph Blockchain["Smart Contracts"]
+        SC_STAKE[Staking Contract]
+        SC_GOV[Governance Contract]
+        SC_VEST[Vesting Contract]
+        SC_TOKEN[Token Contract]
+    end
+
+    CLIENT -->|HTTPS Requests| APP
+    
+    APP --> ROUTES
+    ROUTES --> MIDDLEWARE
+    MIDDLEWARE --> CONTROLLERS
+    CONTROLLERS --> SERVICES
+    SERVICES --> UTILS
+    
+    CONTROLLERS -->|Mongoose ODM| MONGO_CLOUD
+    SERVICES -->|Store/Retrieve Keys| VAULT_API
+    VAULT_API --> VAULT
+    
+    SERVICES -->|Swap Transactions| JUPITER
+    JUPITER --> SOLANA
+    
+    CONTROLLERS -->|Web3/Ethers.js| EVM_NET
+    EVM_NET --> SC_STAKE
+    EVM_NET --> SC_GOV
+    EVM_NET --> SC_VEST
+    EVM_NET --> SC_TOKEN
+    
+    ENV1 -.->|Configuration| APP
+    ENV2 -.->|Encryption| UTILS
+    ENV3 -.->|JWT Auth| MIDDLEWARE
+    ENV4 -.->|RPC Connection| CONTROLLERS
+
+    subgraph Deployment["Deployment Architecture"]
+        DEV[Development<br/>npm run dev<br/>Nodemon]
+        PROD[Production<br/>npm start<br/>Node.js]
+        DOCKER_COMP[Docker Compose<br/>Vault Container]
+    end
+
+    APP -.->|Run Mode| DEV
+    APP -.->|Run Mode| PROD
+    VAULT -.->|Orchestrated by| DOCKER_COMP
+
+    style External fill:#e1f5ff
+    style Server fill:#fff3e0
+    style Docker fill:#f3e5f5
+    style ENV fill:#e8f5e9
+    style Blockchain fill:#ffe0b2
+    style Deployment fill:#f8bbd0

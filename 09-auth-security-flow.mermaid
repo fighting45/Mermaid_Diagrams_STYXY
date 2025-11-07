@@ -1,0 +1,105 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant Controller
+    participant AuthMiddleware
+    participant JWTUtils
+    participant MongoDB
+    participant Vault
+    participant CryptoUtils
+
+    Note over Client,CryptoUtils: JWT Token Generation Flow
+
+    Client->>Express: POST /profiles (Register)
+    Express->>Controller: createProfile()
+    Controller->>MongoDB: Save User Profile
+    MongoDB-->>Controller: Profile Created
+    
+    Controller->>JWTUtils: generateAccessToken(userData)
+    JWTUtils->>JWTUtils: Sign JWT with SECRET
+    Note right of JWTUtils: Token expires in 15 minutes<br/>Uses ACCESS_TOKEN_SECRET
+    JWTUtils-->>Controller: Access Token
+    
+    Controller-->>Client: 201 Created<br/>{userProfile, accessToken}
+
+    Note over Client,CryptoUtils: JWT Token Verification Flow
+
+    Client->>Express: GET /profiles/:userID<br/>Authorization: Bearer {token}
+    Express->>Controller: getProfile()
+    
+    Controller->>Controller: Extract Bearer Token
+    Note right of Controller: Parse Authorization header<br/>Format: "Bearer token"
+    
+    alt No Token Present
+        Controller-->>Client: 401 Token Missing
+    end
+    
+    Controller->>AuthMiddleware: authenticateToken(token)
+    AuthMiddleware->>AuthMiddleware: Verify JWT Signature
+    Note right of AuthMiddleware: Uses ACCESS_TOKEN_SECRET<br/>Checks expiration
+    
+    alt Invalid Signature
+        AuthMiddleware-->>Controller: Error: Invalid Token
+        Controller-->>Client: 401 Unauthorized
+    end
+    
+    alt Token Expired
+        AuthMiddleware-->>Controller: Error: Token Expired
+        Controller-->>Client: 401 Unauthorized
+    end
+    
+    AuthMiddleware-->>Controller: Token Valid, User Data
+    
+    Controller->>MongoDB: Query User Data
+    MongoDB-->>Controller: User Data
+    Controller-->>Client: 200 OK + Data
+
+    Note over Client,CryptoUtils: Private Key Encryption Flow
+
+    Client->>Express: POST /wallet/create
+    Express->>Controller: createWallet()
+    
+    Controller->>Controller: Generate Private Key
+    Note right of Controller: From image-based seed
+    
+    Controller->>CryptoUtils: encryptPrivateKey(privateKey)
+    CryptoUtils->>CryptoUtils: Generate Random IV
+    Note right of CryptoUtils: AES-256-CBC encryption<br/>Uses ENCRYPTION_KEY from env
+    CryptoUtils->>CryptoUtils: Encrypt with AES
+    CryptoUtils-->>Controller: {iv, encryptedKey}
+    
+    Controller->>Vault: Store Encrypted Data
+    Note right of Vault: Docker Vault Storage<br/>Key-Value Store
+    Vault-->>Controller: Success
+    
+    Controller-->>Client: Wallet Created<br/>{walletAddress, privateKey}
+
+    Note over Client,CryptoUtils: Private Key Decryption Flow
+
+    Client->>Express: GET /wallet/:userID<br/>Authorization: Bearer {token}
+    Express->>Controller: getWallet()
+    
+    Controller->>AuthMiddleware: authenticateToken(token)
+    AuthMiddleware-->>Controller: Token Valid
+    
+    Controller->>Vault: Retrieve Encrypted Key
+    Vault-->>Controller: {iv, encryptedPrivateKey}
+    
+    alt Key Not Found
+        Controller-->>Client: 404 Key Not Found
+    end
+    
+    Controller->>CryptoUtils: decryptPrivateKey(iv, encryptedKey)
+    CryptoUtils->>CryptoUtils: Decrypt with AES-256-CBC
+    Note right of CryptoUtils: Uses ENCRYPTION_KEY and IV
+    CryptoUtils-->>Controller: Decrypted Private Key
+    
+    Controller-->>Client: 200 OK<br/>{wallet, privateKey}
+
+    Note over Client,CryptoUtils: Security Measures
+
+    Note over Vault: Docker Vault for Key Storage
+    Note over CryptoUtils: AES-256-CBC Encryption
+    Note over JWTUtils: JWT with 15min Expiration
+    Note over AuthMiddleware: Bearer Token Validation
+    Note over MongoDB: Unique Constraints on Email

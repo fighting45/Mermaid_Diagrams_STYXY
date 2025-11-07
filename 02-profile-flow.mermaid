@@ -1,0 +1,89 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant ProfileRoute
+    participant ProfileController
+    participant JWTUtils
+    participant MongoDB
+    participant AuthMiddleware
+
+    Note over Client,MongoDB: User Profile Creation Flow
+
+    Client->>Express: POST /profiles
+    Express->>ProfileRoute: Route Request
+    ProfileRoute->>ProfileController: createProfile()
+    
+    ProfileController->>ProfileController: Validate Request Body
+    alt Missing Fields
+        ProfileController-->>Client: 400 Bad Request
+    end
+    
+    ProfileController->>MongoDB: Check Existing User
+    MongoDB-->>ProfileController: User Search Result
+    
+    alt User Already Exists
+        ProfileController-->>Client: 400 User Exists
+    end
+    
+    ProfileController->>MongoDB: Save New User Profile
+    MongoDB-->>ProfileController: User Saved
+    
+    ProfileController->>JWTUtils: generateAccessToken(userData)
+    JWTUtils-->>ProfileController: Access Token (15min)
+    
+    ProfileController-->>Client: 201 Created<br/>{userProfile, accessToken}
+
+    Note over Client,MongoDB: Get Profile Flow
+
+    Client->>Express: GET /profiles/:userID<br/>Authorization: Bearer token
+    Express->>ProfileRoute: Route Request
+    ProfileRoute->>ProfileController: getProfile(userID)
+    
+    ProfileController->>ProfileController: Extract Bearer Token
+    
+    alt No Token
+        ProfileController-->>Client: 401 Unauthorized
+    end
+    
+    ProfileController->>AuthMiddleware: authenticateToken(token)
+    AuthMiddleware->>AuthMiddleware: Verify JWT
+    
+    alt Invalid Token
+        AuthMiddleware-->>ProfileController: Error
+        ProfileController-->>Client: 401 Unauthorized
+    end
+    
+    AuthMiddleware-->>ProfileController: Token Valid
+    
+    ProfileController->>MongoDB: findOne({userID})
+    MongoDB-->>ProfileController: User Profile
+    
+    alt Profile Not Found
+        ProfileController-->>Client: 404 Not Found
+    end
+    
+    ProfileController-->>Client: 200 OK<br/>{userProfile}
+
+    Note over Client,MongoDB: Update Profile Flow
+
+    Client->>Express: PUT /profiles/:userID<br/>Authorization: Bearer token
+    Express->>ProfileRoute: Route Request
+    ProfileRoute->>ProfileController: updateProfile(userID)
+    
+    ProfileController->>ProfileController: Extract Bearer Token & Validate
+    
+    ProfileController->>AuthMiddleware: authenticateToken(token)
+    AuthMiddleware-->>ProfileController: Token Valid
+    
+    ProfileController->>MongoDB: findOneAndUpdate({userID})
+    MongoDB-->>ProfileController: Updated Profile
+    
+    alt Profile Not Found
+        ProfileController-->>Client: 404 Not Found
+    end
+    
+    alt Duplicate Email
+        ProfileController-->>Client: 400 Email Exists
+    end
+    
+    ProfileController-->>Client: 200 OK<br/>{updatedProfile}

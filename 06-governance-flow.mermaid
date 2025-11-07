@@ -1,0 +1,174 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant GovRoute
+    participant GovController
+    participant ContractUtils
+    participant SanitizeUtils
+    participant EVM
+    participant GovContract
+
+    Note over Client,GovContract: Get Proposal Flow
+
+    Client->>Express: POST /governance/getProposal<br/>{id}
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: getProposal()
+    
+    GovController->>GovController: Validate Proposal ID
+    alt No ID Provided
+        GovController-->>Client: 400 No ID
+    end
+    
+    GovController->>ContractUtils: getContract("Governance")
+    ContractUtils-->>GovController: Governance Contract Instance
+    
+    GovController->>GovContract: getProposal(id)
+    GovContract->>EVM: Read Proposal Data
+    EVM-->>GovContract: Proposal Struct
+    GovContract-->>GovController: Raw Proposal Data
+    
+    GovController->>GovController: Map & Format Result
+    GovController->>SanitizeUtils: formatEtherAmount(values)
+    SanitizeUtils-->>GovController: Formatted Data
+    
+    GovController-->>Client: 200 OK<br/>{success: true, result: proposalData}
+
+    Note over Client,GovContract: Create Proposal Flow
+
+    Client->>Express: POST /governance/propose<br/>{target, value, data, description}
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: propose()
+    
+    GovController->>GovController: Validate Required Fields
+    alt Missing Fields
+        GovController-->>Client: 400 Missing Fields
+    end
+    
+    GovController->>GovController: Validate data.abi & functionName
+    alt Invalid Data Structure
+        GovController-->>Client: 400 Invalid Data
+    end
+    
+    GovController->>GovController: Encode Function Data
+    Note right of GovController: Uses ethers.Interface<br/>to encode ABI
+    
+    GovController->>SanitizeUtils: parseEtherAmount(value)
+    SanitizeUtils-->>GovController: Parsed Value
+    
+    GovController->>GovContract: propose.populateTransaction(target, value, encodedData, description)
+    GovContract-->>GovController: Transaction Data
+    
+    GovController-->>Client: 200 OK<br/>{success: true, data: txData}
+    
+    Note right of Client: Client signs & sends<br/>transaction to blockchain
+
+    Note over Client,GovContract: Cast Vote Flow
+
+    Client->>Express: POST /governance/castVote<br/>{proposalId, support}
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: castVote()
+    
+    GovController->>GovController: Validate Parameters
+    alt Missing Parameters
+        GovController-->>Client: 400 Missing Data
+    end
+    
+    GovController->>GovContract: castVote.populateTransaction(proposalId, support)
+    GovContract-->>GovController: Transaction Data
+    
+    alt Transaction Failed
+        GovController-->>Client: 400 Cast Vote Failed
+    end
+    
+    GovController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Note over Client,GovContract: Check Vote Status Flow
+
+    Client->>Express: POST /governance/hasVoted<br/>{proposalId, address}
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: hasVoted()
+    
+    GovController->>GovController: Validate Parameters
+    alt Missing Parameters
+        GovController-->>Client: 400 Missing Data
+    end
+    
+    GovController->>GovContract: hasVoted(proposalId, address)
+    GovContract->>EVM: Read Vote Status
+    EVM-->>GovContract: Boolean Result
+    GovContract-->>GovController: Has Voted Status
+    
+    GovController-->>Client: 200 OK<br/>{success: true, state: hasVoted}
+
+    Note over Client,GovContract: Get Proposal State Flow
+
+    Client->>Express: POST /governance/state<br/>{proposalId}
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: state()
+    
+    GovController->>GovController: Validate Proposal ID
+    alt No ID
+        GovController-->>Client: 400 No ID
+    end
+    
+    GovController->>GovContract: state(proposalId)
+    GovContract->>EVM: Read Proposal State
+    EVM-->>GovContract: State Enum<br/>(Pending/Active/Defeated/Succeeded/Executed)
+    GovContract-->>GovController: Proposal State
+    
+    alt Invalid State
+        GovController-->>Client: 400 Invalid State
+    end
+    
+    GovController-->>Client: 200 OK<br/>{success: true, state: proposalState}
+
+    Note over Client,GovContract: Execute Proposal Flow
+
+    Client->>Express: POST /governance/execute<br/>{proposalId}
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: execute()
+    
+    GovController->>GovController: Validate Proposal ID
+    alt No ID
+        GovController-->>Client: 400 No ID
+    end
+    
+    GovController->>GovContract: execute.populateTransaction(proposalId)
+    GovContract-->>GovController: Transaction Data
+    
+    GovController-->>Client: 200 OK<br/>{to: contractAddress, data: txData}
+
+    Note over Client,GovContract: Get Governance Parameters
+
+    Client->>Express: GET /governance/votingPeriod
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: votingPeriod()
+    
+    GovController->>GovContract: votingPeriod()
+    GovContract->>EVM: Read Parameter
+    EVM-->>GovContract: Voting Period
+    GovContract-->>GovController: Period Value
+    
+    GovController-->>Client: 200 OK<br/>{success: true, result: votingPeriod}
+
+    Client->>Express: GET /governance/proposalThreshold
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: proposalThreshold()
+    
+    GovController->>GovContract: proposalThreshold()
+    GovContract->>EVM: Read Parameter
+    EVM-->>GovContract: Threshold Value
+    GovContract-->>GovController: Threshold
+    
+    GovController-->>Client: 200 OK<br/>{success: true, result: threshold}
+
+    Client->>Express: GET /governance/quorumVotes
+    Express->>GovRoute: Route Request
+    GovRoute->>GovController: quorumVotes()
+    
+    GovController->>GovContract: quorumVotes()
+    GovContract->>EVM: Read Parameter
+    EVM-->>GovContract: Quorum Value
+    GovContract-->>GovController: Quorum
+    
+    GovController-->>Client: 200 OK<br/>{success: true, result: quorum}

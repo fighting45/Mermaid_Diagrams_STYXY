@@ -1,0 +1,45 @@
+erDiagram
+    UserProfile ||--o{ Wallet : "has"
+    Wallet ||--o{ Transaction : "performs"
+
+    UserProfile {
+        string userID PK "UUID"
+        string email UK "Unique email"
+        string fullname "User's full name"
+        string speciality "patient or doctor"
+        string loginType "socials or web3_Wallet"
+        datetime createdAt "Auto-generated"
+        datetime updatedAt "Auto-updated"
+    }
+
+    Wallet {
+        string walletID PK "UUID"
+        string userID FK "References UserProfile"
+        string walletAddress UK "Blockchain address"
+        string network "Solana or Ethereum"
+        string publicKey "Public key for wallet"
+        datetime createdAt "Wallet creation timestamp"
+        boolean isActive "Wallet status"
+    }
+
+    Transaction {
+        string transactionID PK "UUID"
+        string walletAddress FK "References Wallet"
+        string signature UK "Blockchain transaction hash"
+        string mintAddress "Token mint address"
+        string action "buy or sell"
+        string network "Solana or Ethereum"
+        datetime timestamp "Transaction time"
+        string status "pending, completed, failed"
+    }
+
+    EncryptedKeys {
+        string keyID PK "UUID"
+        string userID FK "References UserProfile"
+        string network "Solana or Ethereum"
+        string encryptedPrivateKey "AES encrypted key"
+        string iv "Initialization vector"
+        datetime createdAt "Key storage time"
+    }
+
+    UserProfile ||--o{ EncryptedKeys : "stores"

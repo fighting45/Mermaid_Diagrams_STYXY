@@ -1,0 +1,89 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant SwapRoute
+    participant SwapController
+    participant VaultUtils
+    participant PrivateKeyUtils
+    participant JupiterSwap
+    participant Vault
+    participant MongoDB
+    participant Solana
+    participant AuthMiddleware
+
+    Note over Client,Solana: Solana Swap Flow (Jupiter)
+
+    Client->>Express: POST /swap<br/>{inputMint, outputMint, amount, action, network, walletAddress}
+    Express->>SwapRoute: Route Request
+    SwapRoute->>SwapController: solanaSwap()
+    
+    SwapController->>SwapController: Extract Request Body
+    
+    SwapController->>MongoDB: findOne({walletAddress})
+    MongoDB-->>SwapController: Wallet Document
+    
+    SwapController->>SwapController: Extract userID from Wallet
+    
+    SwapController->>VaultUtils: getPrivateKey(userID, network)
+    VaultUtils->>Vault: Retrieve Encrypted Key
+    Vault-->>VaultUtils: {iv, encryptedPrivateKey}
+    VaultUtils-->>SwapController: {iv, private_key}
+    
+    SwapController->>PrivateKeyUtils: decryptPrivateKey(iv, private_key)
+    PrivateKeyUtils-->>SwapController: Decrypted Private Key
+    
+    SwapController->>JupiterSwap: swap(outputMint, inputMint, amount, privateKey)
+    
+    JupiterSwap->>JupiterSwap: Create Wallet from Private Key
+    JupiterSwap->>Solana: Get Quote from Jupiter API
+    Solana-->>JupiterSwap: Quote Response
+    
+    JupiterSwap->>Solana: Get Swap Instructions
+    Solana-->>JupiterSwap: Swap Instructions
+    
+    JupiterSwap->>JupiterSwap: Build Transaction
+    JupiterSwap->>JupiterSwap: Sign Transaction
+    
+    JupiterSwap->>Solana: Send & Confirm Transaction
+    Solana-->>JupiterSwap: Transaction Signature
+    
+    alt Swap Failed
+        JupiterSwap-->>SwapController: null/error
+        SwapController-->>Client: 400 Swap Failed
+    end
+    
+    JupiterSwap-->>SwapController: Transaction Signature
+    
+    SwapController-->>Client: 200 OK<br/>{success: true, result: signature}
+    
+    Note over SwapController,MongoDB: Store Transaction Record
+    SwapController->>MongoDB: Save Transaction<br/>{walletAddress, signature, mintAddress, action, network}
+    MongoDB-->>SwapController: Transaction Saved
+
+    Note over Client,MongoDB: Fetch All Transactions Flow
+
+    Client->>Express: GET /swap/:walletAddress<br/>Authorization: Bearer token
+    Express->>SwapRoute: Route Request
+    SwapRoute->>SwapController: fetchAllTransactions(walletAddress)
+    
+    SwapController->>SwapController: Extract Bearer Token
+    alt No Token
+        SwapController-->>Client: 401 Unauthorized
+    end
+    
+    SwapController->>AuthMiddleware: authenticateToken(token)
+    AuthMiddleware->>AuthMiddleware: Verify JWT
+    alt Invalid Token
+        AuthMiddleware-->>SwapController: Error
+        SwapController-->>Client: 401 Unauthorized
+    end
+    AuthMiddleware-->>SwapController: Token Valid
+    
+    SwapController->>MongoDB: find({walletAddress})
+    MongoDB-->>SwapController: Transaction Array
+    
+    alt Fetch Failed
+        SwapController-->>Client: 400 Fetch Failed
+    end
+    
+    SwapController-->>Client: 200 OK<br/>{success: true, data: transactions}

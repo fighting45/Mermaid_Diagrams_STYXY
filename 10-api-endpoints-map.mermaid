@@ -1,0 +1,85 @@
+graph TB
+    subgraph ProfileEndpoints["Profile Management APIs"]
+        P1["POST /profiles<br/>Create Profile<br/>Body: email, fullname, speciality, loginType<br/>Response: 201 + accessToken"]
+        P2["GET /profiles/:userID<br/>Get Profile<br/>Auth: Bearer Token<br/>Response: 200 + userProfile"]
+        P3["PUT /profiles/:userID<br/>Update Profile<br/>Auth: Bearer Token<br/>Body: email, fullname, speciality, loginType<br/>Response: 200 + updatedProfile"]
+    end
+
+    subgraph WalletEndpoints["Wallet Management APIs"]
+        W1["POST /wallet/create<br/>Create Wallet<br/>Body: image1, image2, image3, network<br/>Response: 201 + walletAddress, privateKey"]
+        W2["GET /wallet/:userID<br/>Get Wallet<br/>Auth: Bearer Token<br/>Response: 200 + wallet, privateKey"]
+    end
+
+    subgraph SwapEndpoints["Swap/Exchange APIs - Solana"]
+        S1["POST /swap<br/>Execute Swap<br/>Body: inputMint, outputMint, amount, action, network, walletAddress<br/>Response: 200 + signature"]
+        S2["GET /swap/:walletAddress<br/>Get All Transactions<br/>Auth: Bearer Token<br/>Response: 200 + transactions[]"]
+    end
+
+    subgraph StakingReadEndpoints["Staking Read APIs - EVM"]
+        ST1["POST /staking/getUserStakeInfo<br/>Get User Stake<br/>Body: userAddress<br/>Response: 200 + stakeInfo"]
+        ST2["GET /staking/getRewardRate<br/>Get Current APR<br/>Response: 200 + APR%"]
+        ST3["GET /staking/getLockupPeriod<br/>Get Lockup Period<br/>Response: 200 + period (seconds)"]
+        ST4["GET /staking/getTotalStaked<br/>Get Total Staked<br/>Response: 200 + totalAmount"]
+        ST5["GET /staking/getRewardPoolBalance<br/>Get Reward Pool<br/>Response: 200 + poolBalance"]
+    end
+
+    subgraph StakingWriteEndpoints["Staking Write APIs - EVM"]
+        ST6["POST /staking/stake<br/>Stake Tokens<br/>Body: amount, userAddress<br/>Response: 200 + txData"]
+        ST7["POST /staking/unstake<br/>Unstake Tokens<br/>Body: amount, userAddress<br/>Response: 200 + txData"]
+        ST8["POST /staking/claimRewards<br/>Claim Rewards<br/>Body: userAddress<br/>Response: 200 + txData"]
+    end
+
+    subgraph StakingAdminEndpoints["Staking Admin APIs - EVM Owner Only"]
+        ST9["POST /staking/updateAPR<br/>Update APR<br/>Body: newAPR, userAddress<br/>Response: 200 + txData"]
+        ST10["POST /staking/addRewards<br/>Add Rewards<br/>Body: amount, userAddress<br/>Response: 200 + txData"]
+        ST11["POST /staking/setLockupPeriod<br/>Set Lockup<br/>Body: newLockupPeriod, userAddress<br/>Response: 200 + txData"]
+        ST12["POST /staking/emergencyWithdraw<br/>Emergency Withdraw<br/>Body: tokenAddress, amount, userAddress<br/>Response: 200 + txData"]
+    end
+
+    subgraph GovernanceReadEndpoints["Governance Read APIs - EVM"]
+        G1["POST /governance/getProposal<br/>Get Proposal<br/>Body: id<br/>Response: 200 + proposalData"]
+        G2["GET /governance/proposalsCount<br/>Get Total Proposals<br/>Response: 200 + count"]
+        G3["POST /governance/state<br/>Get Proposal State<br/>Body: proposalId<br/>Response: 200 + state"]
+        G4["POST /governance/hasVoted<br/>Check Vote Status<br/>Body: proposalId, address<br/>Response: 200 + hasVoted"]
+        G5["GET /governance/votingPeriod<br/>Get Voting Period<br/>Response: 200 + period"]
+        G6["GET /governance/proposalThreshold<br/>Get Proposal Threshold<br/>Response: 200 + threshold"]
+        G7["GET /governance/quorumVotes<br/>Get Quorum Votes<br/>Response: 200 + quorum"]
+    end
+
+    subgraph GovernanceWriteEndpoints["Governance Write APIs - EVM"]
+        G8["POST /governance/propose<br/>Create Proposal<br/>Body: target, value, data, description<br/>Response: 200 + txData"]
+        G9["POST /governance/castVote<br/>Cast Vote<br/>Body: proposalId, support<br/>Response: 200 + txData"]
+        G10["POST /governance/execute<br/>Execute Proposal<br/>Body: proposalId<br/>Response: 200 + txData"]
+    end
+
+    subgraph VestingReadEndpoints["Vesting Read APIs - EVM"]
+        V1["POST /vesting/getVestingInfo<br/>Get Vesting Info<br/>Body: beneficiary<br/>Response: 200 + vestingData"]
+        V2["POST /vesting/releasableAmount<br/>Get Releasable<br/>Body: beneficiary<br/>Response: 200 + amount"]
+        V3["GET /vesting/getContractStatus<br/>Get Contract Status<br/>Response: 200 + status"]
+        V4["GET /vesting/getBeneficiaries<br/>Get All Beneficiaries<br/>Response: 200 + beneficiaries[]"]
+        V5["POST /vesting/allocations<br/>Get Allocation<br/>Body: walletAddress<br/>Response: 200 + allocation"]
+        V6["POST /vesting/released<br/>Get Released Amount<br/>Body: walletAddress<br/>Response: 200 + releasedAmount"]
+        V7["GET /vesting/isCliffPassed<br/>Check Cliff Status<br/>Response: 200 + isPassed"]
+        V8["GET /vesting/paused<br/>Get Pause Status<br/>Response: 200 + isPaused"]
+    end
+
+    subgraph VestingWriteEndpoints["Vesting Write APIs - EVM"]
+        V9["POST /vesting/setBeneficiaries<br/>Set Beneficiaries<br/>Body: beneficiaries[], allocations[]<br/>Response: 200 + txData"]
+        V10["POST /vesting/release<br/>Release Tokens<br/>Body: beneficiary<br/>Response: 200 + txData"]
+        V11["POST /vesting/fund<br/>Fund Contract<br/>Body: amount<br/>Response: 200 + txData"]
+        V12["POST /vesting/pause<br/>Pause Contract<br/>Response: 200 + txData"]
+        V13["POST /vesting/unpause<br/>Unpause Contract<br/>Response: 200 + txData"]
+        V14["POST /vesting/revokeBeneficiary<br/>Revoke Beneficiary<br/>Body: beneficiary<br/>Response: 200 + txData"]
+        V15["POST /vesting/unrevokeBeneficiary<br/>Unrevoke Beneficiary<br/>Body: beneficiary<br/>Response: 200 + txData"]
+    end
+
+    style ProfileEndpoints fill:#e3f2fd
+    style WalletEndpoints fill:#f3e5f5
+    style SwapEndpoints fill:#fff9c4
+    style StakingReadEndpoints fill:#e8f5e9
+    style StakingWriteEndpoints fill:#c8e6c9
+    style StakingAdminEndpoints fill:#a5d6a7
+    style GovernanceReadEndpoints fill:#ffe0b2
+    style GovernanceWriteEndpoints fill:#ffcc80
+    style VestingReadEndpoints fill:#f8bbd0
+    style VestingWriteEndpoints fill:#f48fb1

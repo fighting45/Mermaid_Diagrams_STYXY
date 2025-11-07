@@ -1,0 +1,88 @@
+flowchart TD
+    START[API Request Received]
+    
+    START --> AUTH_CHECK{Requires<br/>Authentication?}
+    
+    AUTH_CHECK -->|Yes| TOKEN_CHECK{Bearer Token<br/>Present?}
+    AUTH_CHECK -->|No| VALIDATE
+    
+    TOKEN_CHECK -->|No| ERR_401A[401 Unauthorized<br/>Token Missing]
+    TOKEN_CHECK -->|Yes| TOKEN_VERIFY{Token<br/>Valid?}
+    
+    TOKEN_VERIFY -->|No| ERR_401B[401 Unauthorized<br/>Invalid/Expired Token]
+    TOKEN_VERIFY -->|Yes| VALIDATE
+    
+    VALIDATE[Validate Request Parameters]
+    
+    VALIDATE --> PARAMS_CHECK{All Required<br/>Parameters Present?}
+    
+    PARAMS_CHECK -->|No| ERR_400A[400 Bad Request<br/>Missing Parameters]
+    PARAMS_CHECK -->|Yes| TYPE_CHECK{Correct<br/>Data Types?}
+    
+    TYPE_CHECK -->|No| ERR_400B[400 Bad Request<br/>Invalid Data Type]
+    TYPE_CHECK -->|Yes| BIZ_LOGIC[Execute Business Logic]
+    
+    BIZ_LOGIC --> DB_OP{Database<br/>Operation?}
+    
+    DB_OP -->|Yes| DB_CHECK{Database<br/>Available?}
+    DB_OP -->|No| BLOCKCHAIN_OP
+    
+    DB_CHECK -->|No| ERR_500A[500 Internal Error<br/>Database Connection Failed]
+    DB_CHECK -->|Yes| DB_QUERY[Query Database]
+    
+    DB_QUERY --> DB_RESULT{Record<br/>Found?}
+    
+    DB_RESULT -->|No| ERR_404A[404 Not Found<br/>Resource Does Not Exist]
+    DB_RESULT -->|Yes| DB_VALIDATE{Data<br/>Validation?}
+    
+    DB_VALIDATE -->|Duplicate Key| ERR_400C[400 Bad Request<br/>Duplicate Entry]
+    DB_VALIDATE -->|Validation Error| ERR_400D[400 Bad Request<br/>Validation Failed]
+    DB_VALIDATE -->|Valid| BLOCKCHAIN_OP
+    
+    BLOCKCHAIN_OP{Blockchain<br/>Interaction?}
+    
+    BLOCKCHAIN_OP -->|Yes| VAULT_OP{Requires<br/>Private Key?}
+    BLOCKCHAIN_OP -->|No| SUCCESS
+    
+    VAULT_OP -->|Yes| VAULT_CHECK{Private Key<br/>in Vault?}
+    VAULT_OP -->|No| CONTRACT_CALL
+    
+    VAULT_CHECK -->|No| ERR_404B[404 Not Found<br/>Private Key Not Found]
+    VAULT_CHECK -->|Yes| DECRYPT[Decrypt Private Key]
+    
+    DECRYPT --> CONTRACT_CALL[Call Smart Contract/<br/>Blockchain]
+    
+    CONTRACT_CALL --> TX_CHECK{Transaction<br/>Success?}
+    
+    TX_CHECK -->|No| ERR_400E[400 Bad Request<br/>Transaction Failed]
+    TX_CHECK -->|Yes| SUCCESS
+    
+    SUCCESS[200/201 Success<br/>Return Response]
+    
+    ERR_401A --> LOG_ERROR
+    ERR_401B --> LOG_ERROR
+    ERR_400A --> LOG_ERROR
+    ERR_400B --> LOG_ERROR
+    ERR_400C --> LOG_ERROR
+    ERR_400D --> LOG_ERROR
+    ERR_400E --> LOG_ERROR
+    ERR_404A --> LOG_ERROR
+    ERR_404B --> LOG_ERROR
+    ERR_500A --> LOG_ERROR
+    
+    LOG_ERROR[Log Error to Console] --> END[Send Error Response]
+    SUCCESS --> END
+
+    style START fill:#e3f2fd
+    style SUCCESS fill:#c8e6c9
+    style ERR_401A fill:#ffcdd2
+    style ERR_401B fill:#ffcdd2
+    style ERR_400A fill:#ffe0b2
+    style ERR_400B fill:#ffe0b2
+    style ERR_400C fill:#ffe0b2
+    style ERR_400D fill:#ffe0b2
+    style ERR_400E fill:#ffe0b2
+    style ERR_404A fill:#f8bbd0
+    style ERR_404B fill:#f8bbd0
+    style ERR_500A fill:#d1c4e9
+    style END fill:#fff9c4

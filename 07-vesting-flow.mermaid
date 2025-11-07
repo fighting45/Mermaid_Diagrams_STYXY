@@ -1,0 +1,197 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant VestingRoute
+    participant VestingController
+    participant ContractUtils
+    participant SanitizeUtils
+    participant EVM
+    participant VestingContract
+
+    Note over Client,VestingContract: Get Vesting Info Flow
+
+    Client->>Express: POST /vesting/getVestingInfo<br/>{beneficiary}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: getVestingInfo()
+    
+    VestingController->>VestingController: Validate Beneficiary Address
+    alt No Address
+        VestingController-->>Client: 400 Missing Address
+    end
+    
+    VestingController->>ContractUtils: getContract("tokenVesting")
+    ContractUtils-->>VestingController: Vesting Contract Instance
+    
+    VestingController->>VestingContract: getVestingInfo(beneficiary)
+    VestingContract->>EVM: Read Vesting Data
+    EVM-->>VestingContract: Vesting Info Array
+    VestingContract-->>VestingController: [allocation, released, releasable, cliffEnd, isRevoked]
+    
+    alt No Data
+        VestingController-->>Client: 400 No Vesting Info
+    end
+    
+    VestingController->>SanitizeUtils: sanitizeBigInts(data)
+    SanitizeUtils-->>VestingController: Sanitized Values
+    
+    VestingController-->>Client: 200 OK<br/>{allocation, releasedAmount, releasable, cliffEndTime, isRevoked}
+
+    Note over Client,VestingContract: Get Releasable Amount Flow
+
+    Client->>Express: POST /vesting/releasableAmount<br/>{beneficiary}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: releasableAmount()
+    
+    VestingController->>VestingController: Validate Beneficiary
+    alt No Beneficiary
+        VestingController-->>Client: 400 Missing Beneficiary
+    end
+    
+    VestingController->>VestingContract: releasableAmount(beneficiary)
+    VestingContract->>EVM: Calculate Releasable Amount
+    EVM-->>VestingContract: Amount
+    VestingContract-->>VestingController: Releasable Amount
+    
+    VestingController->>SanitizeUtils: sanitizeBigInts(amount)
+    SanitizeUtils-->>VestingController: Sanitized Amount
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: amount}
+
+    Note over Client,VestingContract: Get Contract Status Flow
+
+    Client->>Express: GET /vesting/getContractStatus
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: getContractStatus()
+    
+    VestingController->>VestingContract: getContractStatus()
+    VestingContract->>EVM: Read Contract State
+    EVM-->>VestingContract: [isPaused, isConfigured, balance, totalAllocation]
+    VestingContract-->>VestingController: Status Array
+    
+    VestingController->>SanitizeUtils: sanitizeBigInts(values)
+    SanitizeUtils-->>VestingController: Sanitized Values
+    
+    VestingController-->>Client: 200 OK<br/>{isPaused, isConfigured, currentBalance, totalAllocation}
+
+    Note over Client,VestingContract: Set Beneficiaries Flow (Admin)
+
+    Client->>Express: POST /vesting/setBeneficiaries<br/>{beneficiaries[], allocations[]}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: setBeneficiaries()
+    
+    VestingController->>VestingController: Validate Arrays
+    alt Missing Data
+        VestingController-->>Client: 400 Missing Data
+    end
+    
+    VestingController->>VestingContract: setBeneficiaries.populateTransaction(beneficiaries, allocations)
+    VestingContract-->>VestingController: Transaction Data
+    
+    alt Failed to Get TX Data
+        VestingController-->>Client: 400 TX Data Failed
+    end
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+    
+    Note right of Client: Admin signs & sends<br/>transaction to blockchain
+
+    Note over Client,VestingContract: Release Tokens Flow
+
+    Client->>Express: POST /vesting/release<br/>{beneficiary}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: release()
+    
+    VestingController->>VestingController: Validate Beneficiary
+    alt No Beneficiary
+        VestingController-->>Client: 400 Missing Address
+    end
+    
+    VestingController->>VestingContract: release.populateTransaction(beneficiary)
+    VestingContract-->>VestingController: Transaction Data
+    
+    alt Failed to Get TX Data
+        VestingController-->>Client: 400 Release Failed
+    end
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Note over Client,VestingContract: Revoke Beneficiary Flow (Admin)
+
+    Client->>Express: POST /vesting/revokeBeneficiary<br/>{beneficiary}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: revokeBeneficiary()
+    
+    VestingController->>VestingController: Validate Beneficiary
+    alt No Beneficiary
+        VestingController-->>Client: 400 Missing Address
+    end
+    
+    VestingController->>VestingContract: revokeBeneficiary.populateTransaction(beneficiary)
+    VestingContract-->>VestingController: Transaction Data
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Note over Client,VestingContract: Unrevoke Beneficiary Flow (Admin)
+
+    Client->>Express: POST /vesting/unrevokeBeneficiary<br/>{beneficiary}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: unrevokeBeneficiary()
+    
+    VestingController->>VestingController: Validate Beneficiary
+    
+    VestingController->>VestingContract: unrevokeBeneficiary.populateTransaction(beneficiary)
+    VestingContract-->>VestingController: Transaction Data
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Note over Client,VestingContract: Fund Contract Flow (Admin)
+
+    Client->>Express: POST /vesting/fund<br/>{amount}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: fund()
+    
+    VestingController->>VestingController: Validate Amount
+    alt No Amount
+        VestingController-->>Client: 400 Missing Amount
+    end
+    
+    VestingController->>VestingContract: fund.populateTransaction(amount)
+    VestingContract-->>VestingController: Transaction Data
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Note over Client,VestingContract: Pause/Unpause Flow (Admin)
+
+    Client->>Express: POST /vesting/pause
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: pause()
+    
+    VestingController->>VestingContract: pause.populateTransaction()
+    VestingContract-->>VestingController: Transaction Data
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Client->>Express: POST /vesting/unpause
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: unpause()
+    
+    VestingController->>VestingContract: unpause.populateTransaction()
+    VestingContract-->>VestingController: Transaction Data
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: txData}
+
+    Note over Client,VestingContract: Query Parameters Flow
+
+    Client->>Express: GET /vesting/allocations<br/>{walletAddress}
+    Express->>VestingRoute: Route Request
+    VestingRoute->>VestingController: allocations()
+    
+    VestingController->>VestingContract: allocations(walletAddress)
+    VestingContract->>EVM: Read Allocation
+    EVM-->>VestingContract: Allocation Amount
+    VestingContract-->>VestingController: Amount
+    
+    VestingController->>SanitizeUtils: formatEtherAmount(amount)
+    SanitizeUtils-->>VestingController: Formatted Amount
+    
+    VestingController-->>Client: 200 OK<br/>{success: true, data: allocation}

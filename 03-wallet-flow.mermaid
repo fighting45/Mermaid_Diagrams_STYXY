@@ -1,0 +1,101 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant WalletRoute
+    participant WalletController
+    participant WalletService
+    participant PrivateKeyUtils
+    participant VaultUtils
+    participant MongoDB
+    participant Vault
+    participant AuthMiddleware
+
+    Note over Client,Vault: Wallet Creation Flow
+
+    Client->>Express: POST /wallet/create<br/>3 Images + Network
+    Express->>WalletRoute: Route Request
+    WalletRoute->>WalletController: createWallet()
+    
+    WalletController->>WalletController: Validate Images (3 required)
+    alt Missing Images
+        WalletController-->>Client: 400 Images Required
+    end
+    
+    WalletController->>WalletController: Validate Network<br/>(Solana/Ethereum)
+    alt Invalid Network
+        WalletController-->>Client: 400 Invalid Network
+    end
+    
+    WalletController->>WalletController: Extract Image Buffers
+    
+    WalletController->>WalletService: createWalletInDB(buffers, network)
+    
+    WalletService->>WalletService: Generate Seed from Images
+    WalletService->>WalletService: Derive Private Key
+    
+    alt Network = Solana
+        WalletService->>WalletService: Create Solana Keypair
+    else Network = Ethereum
+        WalletService->>WalletService: Create Ethereum Wallet
+    end
+    
+    WalletService->>PrivateKeyUtils: encryptPrivateKey(privateKey)
+    PrivateKeyUtils-->>WalletService: {iv, encryptedKey}
+    
+    WalletService->>VaultUtils: storePrivateKey(userID, network, encrypted)
+    VaultUtils->>Vault: Store Encrypted Key
+    Vault-->>VaultUtils: Success
+    VaultUtils-->>WalletService: Key Stored
+    
+    WalletService->>MongoDB: Save Wallet Document
+    MongoDB-->>WalletService: Wallet Saved
+    
+    WalletService-->>WalletController: {newWallet, privateKey}
+    
+    WalletController-->>Client: 201 Created<br/>{walletAddress, userID, network, privateKey}
+
+    Note over Client,Vault: Get Wallet Flow
+
+    Client->>Express: GET /wallet/:userID<br/>Authorization: Bearer token
+    Express->>WalletRoute: Route Request
+    WalletRoute->>WalletController: getWallet(userID)
+    
+    WalletController->>WalletController: Extract Bearer Token
+    alt No Token
+        WalletController-->>Client: 401 Unauthorized
+    end
+    
+    WalletController->>AuthMiddleware: authenticateToken(token)
+    AuthMiddleware->>AuthMiddleware: Verify JWT
+    alt Invalid Token
+        AuthMiddleware-->>WalletController: Error
+        WalletController-->>Client: 401 Unauthorized
+    end
+    AuthMiddleware-->>WalletController: Token Valid
+    
+    WalletController->>WalletService: getWalletByUserID(userID)
+    WalletService->>MongoDB: findOne({userID})
+    MongoDB-->>WalletService: Wallet Document
+    
+    alt Wallet Not Found
+        WalletService-->>WalletController: null
+        WalletController-->>Client: 404 Wallet Not Found
+    end
+    
+    WalletService-->>WalletController: Wallet
+    
+    WalletController->>VaultUtils: getPrivateKey(userID, network)
+    VaultUtils->>Vault: Retrieve Encrypted Key
+    Vault-->>VaultUtils: {iv, encryptedPrivateKey}
+    
+    alt Key Not Found
+        VaultUtils-->>WalletController: null
+        WalletController-->>Client: 404 Key Not Found
+    end
+    
+    VaultUtils-->>WalletController: {iv, encryptedPrivateKey}
+    
+    WalletController->>PrivateKeyUtils: decryptPrivateKey(iv, encrypted)
+    PrivateKeyUtils-->>WalletController: Decrypted Private Key
+    
+    WalletController-->>Client: 200 OK<br/>{wallet, privateKey}

@@ -1,0 +1,133 @@
+sequenceDiagram
+    participant Client
+    participant Express
+    participant StakingRoute
+    participant StakingController
+    participant ContractUtils
+    participant SanitizeUtils
+    participant EVM
+    participant StakingContract
+    participant TokenContract
+
+    Note over Client,TokenContract: Get User Stake Info Flow
+
+    Client->>Express: POST /staking/getUserStakeInfo<br/>{userAddress}
+    Express->>StakingRoute: Route Request
+    StakingRoute->>StakingController: getUserStakeInfo()
+    
+    StakingController->>ContractUtils: getContract("Staking")
+    ContractUtils-->>StakingController: Staking Contract Instance
+    
+    StakingController->>StakingContract: getStakeInfo(userAddress)
+    StakingContract->>EVM: Read Contract State
+    EVM-->>StakingContract: Stake Info (BigInt)
+    StakingContract-->>StakingController: User Stake Data
+    
+    alt No Stake Info or Zero Values
+        StakingController-->>Client: 400 No Stake Info
+    end
+    
+    StakingController->>SanitizeUtils: sanitizeBigInts(userStakeInfo)
+    SanitizeUtils-->>StakingController: Sanitized Result
+    
+    StakingController-->>Client: 200 OK<br/>{success: true, result: stakeInfo}
+
+    Note over Client,StakingContract: Stake Tokens Flow
+
+    Client->>Express: POST /staking/stake<br/>{amount, userAddress}
+    Express->>StakingRoute: Route Request
+    StakingRoute->>StakingController: stake()
+    
+    StakingController->>StakingController: Validate Request
+    alt Missing Parameters
+        StakingController-->>Client: 400 Missing Data
+    end
+    
+    StakingController->>ContractUtils: getContract("MyToken")
+    ContractUtils-->>StakingController: Token Contract Instance
+    
+    StakingController->>TokenContract: balanceOf(userAddress)
+    TokenContract->>EVM: Read Balance
+    EVM-->>TokenContract: User Balance
+    TokenContract-->>StakingController: Balance
+    
+    alt Insufficient Balance
+        StakingController-->>Client: 400 Insufficient Balance
+    end
+    
+    StakingController->>SanitizeUtils: parseEtherAmount(amount)
+    SanitizeUtils-->>StakingController: Parsed Amount
+    
+    StakingController->>StakingContract: stake.populateTransaction(amount)
+    StakingContract-->>StakingController: Transaction Data
+    
+    StakingController-->>Client: 200 OK<br/>{to: contractAddress, data: txData, value: "0x0"}
+    
+    Note right of Client: Client signs & sends<br/>transaction to blockchain
+
+    Note over Client,StakingContract: Unstake Tokens Flow
+
+    Client->>Express: POST /staking/unstake<br/>{amount, userAddress}
+    Express->>StakingRoute: Route Request
+    StakingRoute->>StakingController: unstake()
+    
+    StakingController->>StakingController: Validate Request
+    
+    StakingController->>StakingContract: stakes(userAddress)
+    StakingContract->>EVM: Read User Stake
+    EVM-->>StakingContract: Stake Amount
+    StakingContract-->>StakingController: User Stake Info
+    
+    alt No Stake Info
+        StakingController-->>Client: 400 No Stake
+    end
+    
+    StakingController->>StakingController: Check Sufficient Stake
+    alt Insufficient Staked Amount
+        StakingController-->>Client: 400 Insufficient Funds
+    end
+    
+    StakingController->>StakingContract: unstake.populateTransaction(amount)
+    StakingContract-->>StakingController: Transaction Data
+    
+    StakingController-->>Client: 200 OK<br/>{to: contractAddress, data: txData, value: "0x0"}
+
+    Note over Client,StakingContract: Claim Rewards Flow
+
+    Client->>Express: POST /staking/claimRewards<br/>{userAddress}
+    Express->>StakingRoute: Route Request
+    StakingRoute->>StakingController: claimRewards()
+    
+    StakingController->>StakingContract: getStakeInfo(userAddress)
+    StakingContract->>EVM: Read Stake Info
+    EVM-->>StakingContract: Stake Data
+    StakingContract-->>StakingController: Stake Info with Pending Rewards
+    
+    alt No Pending Rewards
+        StakingController-->>Client: 400 No Rewards
+    end
+    
+    StakingController->>StakingContract: claimRewards.populateTransaction()
+    StakingContract-->>StakingController: Transaction Data
+    
+    StakingController-->>Client: 200 OK<br/>{to: contractAddress, data: txData, value: "0x0"}
+
+    Note over Client,StakingContract: Admin Functions (Owner Only)
+
+    Client->>Express: POST /staking/updateAPR<br/>{newAPR, userAddress}
+    Express->>StakingRoute: Route Request
+    StakingRoute->>StakingController: updateAPR()
+    
+    StakingController->>StakingContract: owner()
+    StakingContract->>EVM: Read Owner
+    EVM-->>StakingContract: Owner Address
+    StakingContract-->>StakingController: Owner Address
+    
+    alt Not Owner
+        StakingController-->>Client: 400 Only Owner
+    end
+    
+    StakingController->>StakingContract: updateAPR.populateTransaction(newAPR)
+    StakingContract-->>StakingController: Transaction Data
+    
+    StakingController-->>Client: 200 OK<br/>{to: contractAddress, data: txData, value: "0x0"}
